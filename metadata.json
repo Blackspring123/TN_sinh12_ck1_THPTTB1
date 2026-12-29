@@ -1,0 +1,6 @@
+{
+  "name": "Sinh Học 12 — Ôn Tập Cuối Kỳ 1",
+  "description": "Website ôn tập trắc nghiệm Sinh học 12 cuối kỳ 1 với 105 câu hỏi kèm giải thích ngắn gọn: phòng thi thử trực tuyến chuẩn Azota/LMS có lưu lịch sử và phòng luyện tập nhanh kèm âm thanh, pháo hoa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
