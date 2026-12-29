@@ -25,17 +25,29 @@ const OPTION_LETTERS: OptionLetter[] = ['A', 'B', 'C', 'D'];
 
 interface QuickPracticeProps {
   initialTopicId?: string | null;
+  customQuestions?: Question[] | null;
+  customTitle?: string | null;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  onRecordWrong: (questionId: string, picked: OptionLetter) => void;
+  onExitCustom?: () => void;
 }
 
 export function QuickPractice({
   initialTopicId,
+  customQuestions,
+  customTitle,
   soundEnabled,
   onToggleSound,
+  onRecordWrong,
+  onExitCustom,
 }: QuickPracticeProps) {
   const [selectedTopicId, setSelectedTopicId] = useState<string>(initialTopicId || 'all');
-  const [deck, setDeck] = useState<Question[]>(() => buildDeck(initialTopicId || 'all'));
+  const [deck, setDeck] = useState<Question[]>(() =>
+    customQuestions && customQuestions.length > 0
+      ? shuffleArray(customQuestions)
+      : buildDeck(initialTopicId || 'all')
+  );
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedAnswer, setSelectedAnswer] = useState<OptionLetter | null>(null);
   const [correctCount, setCorrectCount] = useState<number>(0);
@@ -63,13 +75,17 @@ export function QuickPractice({
     setFinished(false);
   }, []);
 
-  // Respond if user clicked a specific topic from Overview
+  // Respond if user clicked a specific topic or custom wrong-questions deck
   useEffect(() => {
+    if (customQuestions && customQuestions.length > 0) {
+      resetDeck('all', customQuestions);
+      return;
+    }
     if (initialTopicId) {
       setSelectedTopicId(initialTopicId);
       resetDeck(initialTopicId);
     }
-  }, [initialTopicId, resetDeck]);
+  }, [initialTopicId, customQuestions, resetDeck]);
 
   const currentQuestion = deck[currentIndex] ?? null;
 
@@ -107,12 +123,13 @@ export function QuickPractice({
         setWrongIds((prev) => (prev.includes(currentQuestion.id) ? prev : [...prev, currentQuestion.id]));
         setStreak(0);
         setShakeKey((k) => k + 1);
+        onRecordWrong(currentQuestion.id, letter);
         if (soundEnabled) {
           playWrongSound();
         }
       }
     },
-    [currentQuestion, selectedAnswer, finished, streak, soundEnabled]
+    [currentQuestion, selectedAnswer, finished, streak, soundEnabled, onRecordWrong]
   );
 
   const handleNext = useCallback(() => {
@@ -187,30 +204,54 @@ export function QuickPractice({
       {/* Topic filter & live session stats */}
       <div className="rounded-xl bg-white border border-slate-200 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
-          <label htmlFor="practice-topic" className="text-xs font-medium text-slate-500 shrink-0">
-            Chủ đề:
-          </label>
-          <select
-            id="practice-topic"
-            value={selectedTopicId}
-            onChange={(e) => {
-              const next = e.target.value;
-              setSelectedTopicId(next);
-              resetDeck(next);
-            }}
-            className="w-full sm:w-auto max-w-[260px] text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]"
-          >
-            <option value="all">Tất cả 16 chủ đề ({QUESTIONS.length} câu)</option>
-            {TOPICS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {String(t.order).padStart(2, '0')}. {t.shortTitle} ({topicQuestionCounts[t.id] || 0})
-              </option>
-            ))}
-          </select>
+          {customQuestions && customQuestions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-sm font-semibold text-slate-900 truncate">
+                {customTitle || `Ôn lại ${customQuestions.length} câu đã sai`}
+              </span>
+              {onExitCustom && (
+                <button
+                  type="button"
+                  onClick={onExitCustom}
+                  className="text-xs font-medium text-[#0F766E] hover:underline whitespace-nowrap shrink-0"
+                >
+                  Đổi sang tất cả chủ đề
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <label htmlFor="practice-topic" className="text-xs font-medium text-slate-500 shrink-0">
+                Chủ đề:
+              </label>
+              <select
+                id="practice-topic"
+                value={selectedTopicId}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSelectedTopicId(next);
+                  resetDeck(next);
+                }}
+                className="w-full sm:w-auto max-w-[260px] text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]"
+              >
+                <option value="all">Tất cả 16 chủ đề ({QUESTIONS.length} câu)</option>
+                {TOPICS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {String(t.order).padStart(2, '0')}. {t.shortTitle} ({topicQuestionCounts[t.id] || 0})
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
 
           <button
             type="button"
-            onClick={() => resetDeck(selectedTopicId)}
+            onClick={() =>
+              resetDeck(
+                selectedTopicId,
+                customQuestions && customQuestions.length > 0 ? customQuestions : undefined
+              )
+            }
             className="p-2 text-slate-500 hover:text-[#0F766E] hover:bg-slate-100 rounded-lg transition-colors shrink-0"
             title="Xáo trộn lại bộ câu hỏi"
             aria-label="Xáo trộn lại bộ câu hỏi"
@@ -411,6 +452,12 @@ export function QuickPractice({
                 <span className="font-semibold text-slate-900">Giải thích: </span>
                 {currentQuestion.explanation}
               </p>
+
+              {selectedAnswer !== currentQuestion.correctAnswer && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Đã tự động lưu câu này vào mục Lịch sử → Câu luyện tập sai để bạn ôn lại.
+                </p>
+              )}
 
               <div className="mt-5 flex items-center justify-between gap-4">
                 <span className="hidden sm:inline text-xs text-slate-400">

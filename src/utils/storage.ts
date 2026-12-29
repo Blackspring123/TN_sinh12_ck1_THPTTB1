@@ -1,8 +1,9 @@
-import { ExamAttempt, ActiveExamDraft } from '../types';
+import { ExamAttempt, ActiveExamDraft, OptionLetter, WrongPracticeRecord } from '../types';
 
 const HISTORY_KEY = 'bio12_exam_history_v1';
 const SOUND_KEY = 'bio12_sound_enabled_v1';
 const DRAFT_KEY = 'bio12_active_exam_draft_v1';
+const WRONG_PRACTICE_KEY = 'bio12_wrong_practice_v1';
 
 export function loadExamHistory(): ExamAttempt[] {
   try {
@@ -80,6 +81,75 @@ export function saveActiveExamDraft(draft: ActiveExamDraft | null): void {
     } else {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadWrongPractice(): WrongPracticeRecord[] {
+  try {
+    const raw = localStorage.getItem(WRONG_PRACTICE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveWrongPractice(records: WrongPracticeRecord[]): void {
+  try {
+    localStorage.setItem(WRONG_PRACTICE_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function recordWrongPractice(
+  questionId: string,
+  picked: OptionLetter
+): WrongPracticeRecord[] {
+  const existing = loadWrongPractice();
+  const found = existing.find((r) => r.questionId === questionId);
+  const now = new Date().toISOString();
+
+  let updated: WrongPracticeRecord[];
+  if (found) {
+    updated = [
+      {
+        questionId,
+        wrongCount: found.wrongCount + 1,
+        lastWrongAnswer: picked,
+        lastWrongAt: now,
+      },
+      ...existing.filter((r) => r.questionId !== questionId),
+    ];
+  } else {
+    updated = [
+      {
+        questionId,
+        wrongCount: 1,
+        lastWrongAnswer: picked,
+        lastWrongAt: now,
+      },
+      ...existing,
+    ];
+  }
+
+  saveWrongPractice(updated);
+  return updated;
+}
+
+export function removeWrongPractice(questionId: string): WrongPracticeRecord[] {
+  const existing = loadWrongPractice();
+  const updated = existing.filter((r) => r.questionId !== questionId);
+  saveWrongPractice(updated);
+  return updated;
+}
+
+export function clearWrongPractice(): void {
+  try {
+    localStorage.removeItem(WRONG_PRACTICE_KEY);
   } catch {
     // Ignore storage errors
   }

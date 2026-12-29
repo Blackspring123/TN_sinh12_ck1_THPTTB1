@@ -4,13 +4,17 @@
  */
 
 import { useState, useCallback } from 'react';
-import { AppView, ExamAttempt } from './types';
+import { AppView, ExamAttempt, OptionLetter, Question, WrongPracticeRecord } from './types';
 import {
   addExamAttempt,
   clearExamHistory,
+  clearWrongPractice,
   deleteExamAttempt,
   loadExamHistory,
   loadSoundPreference,
+  loadWrongPractice,
+  recordWrongPractice,
+  removeWrongPractice,
   saveSoundPreference,
 } from './utils/storage';
 import { OverviewPage } from './components/OverviewPage';
@@ -28,9 +32,16 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
 export default function App() {
   const [view, setView] = useState<AppView>('overview');
   const [history, setHistory] = useState<ExamAttempt[]>(() => loadExamHistory());
+  const [wrongPractice, setWrongPractice] = useState<WrongPracticeRecord[]>(() =>
+    loadWrongPractice()
+  );
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundPreference());
   const [examTopicId, setExamTopicId] = useState<string | null>(null);
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null);
+  const [customPractice, setCustomPractice] = useState<{
+    questions: Question[];
+    title: string;
+  } | null>(null);
   const [reviewAttempt, setReviewAttempt] = useState<ExamAttempt | null>(null);
   const [examActive, setExamActive] = useState<boolean>(false);
 
@@ -42,6 +53,7 @@ export default function App() {
     }
     if (nextView !== 'practice') {
       setPracticeTopicId(null);
+      setCustomPractice(null);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -54,7 +66,16 @@ export default function App() {
   };
 
   const handleStartPractice = (topicId?: string) => {
+    setCustomPractice(null);
     setPracticeTopicId(topicId ?? null);
+    setView('practice');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePracticeWrongQuestions = (questions: Question[], title: string) => {
+    if (questions.length === 0) return;
+    setPracticeTopicId(null);
+    setCustomPractice({ questions, title });
     setView('practice');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -80,6 +101,21 @@ export default function App() {
   const handleClearHistory = useCallback(() => {
     clearExamHistory();
     setHistory([]);
+  }, []);
+
+  const handleRecordWrongPractice = useCallback((questionId: string, picked: OptionLetter) => {
+    const updated = recordWrongPractice(questionId, picked);
+    setWrongPractice(updated);
+  }, []);
+
+  const handleRemoveWrongPractice = useCallback((questionId: string) => {
+    const updated = removeWrongPractice(questionId);
+    setWrongPractice(updated);
+  }, []);
+
+  const handleClearWrongPractice = useCallback(() => {
+    clearWrongPractice();
+    setWrongPractice([]);
   }, []);
 
   const handleViewAttempt = (attempt: ExamAttempt) => {
@@ -196,18 +232,30 @@ export default function App() {
         {view === 'practice' && (
           <QuickPractice
             initialTopicId={practiceTopicId}
+            customQuestions={customPractice?.questions ?? null}
+            customTitle={customPractice?.title ?? null}
             soundEnabled={soundEnabled}
             onToggleSound={handleToggleSound}
+            onRecordWrong={handleRecordWrongPractice}
+            onExitCustom={() => {
+              setCustomPractice(null);
+              setPracticeTopicId('all');
+            }}
           />
         )}
 
         {view === 'history' && (
           <HistoryView
             history={history}
+            wrongPractice={wrongPractice}
             onViewAttempt={handleViewAttempt}
             onDeleteAttempt={handleDeleteAttempt}
             onClearAll={handleClearHistory}
             onStartExam={() => handleStartExam()}
+            onRemoveWrongPractice={handleRemoveWrongPractice}
+            onClearWrongPractice={handleClearWrongPractice}
+            onPracticeWrongQuestions={handlePracticeWrongQuestions}
+            onStartPractice={() => handleStartPractice()}
           />
         )}
       </div>

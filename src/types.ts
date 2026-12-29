@@ -52,6 +52,13 @@ export interface ActiveExamDraft {
   timeLimitSeconds: number | null;
 }
 
+export interface WrongPracticeRecord {
+  questionId: string;
+  wrongCount: number;
+  lastWrongAnswer: OptionLetter;
+  lastWrongAt: string;
+}
+
 export function shuffleArray<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
